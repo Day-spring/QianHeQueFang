@@ -10,7 +10,7 @@ from fontTools.ttLib.tables.ttProgram import Program
 
 ROOT = Path(__file__).resolve().parent
 RECORDS = ROOT / "制作记录"
-UPSTREAM = ROOT / "AI" / "ZhuqueFangsong-Regular.ttf"
+UPSTREAM = ROOT / "upstream" / "ZhuqueFangsong-Regular.ttf"
 TARGET = ROOT / "fonts" / "QianHeQueFang-Regular.ttf"
 SOURCE_SHA256 = "558c62730844fe54ba220146ed62f859d4e2880188d92d985f8921c6e3743bc4"
 

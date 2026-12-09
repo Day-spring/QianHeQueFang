@@ -10,7 +10,7 @@ from functools import lru_cache
 import tempfile,shutil,subprocess,sys,json
 import numpy as np
 here=Path(__file__).resolve().parent
-base=here.parent/'AI'/'ZhuqueFangsong-Regular.ttf';out=here.parent/'fonts'/'QianHeQueFang-Regular.ttf';A=TTFont(base);B=TTFont(out);a=A['glyf'];b=B['glyf'];ac=A.getBestCmap();bc=B.getBestCmap()
+base=here.parent/'upstream'/'ZhuqueFangsong-Regular.ttf';out=here.parent/'fonts'/'QianHeQueFang-Regular.ttf';A=TTFont(base);B=TTFont(out);a=A['glyf'];b=B['glyf'];ac=A.getBestCmap();bc=B.getBestCmap()
 assert B.getGlyphOrder()[:len(A.getGlyphOrder())]==A.getGlyphOrder()
 for n in A.getGlyphOrder():assert a[n].compile(a)==b[n].compile(b) and A['hmtx'][n]==B['hmtx'][n]
 assert all(ac[k]==bc[k] for k in ac)

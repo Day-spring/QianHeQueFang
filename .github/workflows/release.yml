@@ -2,7 +2,7 @@ name: Publish font release
 on:
   push:
     branches: [main]
-    paths: ['releases/v0.101.md']
+    paths: ['releases/v0.101-r2.md']
   workflow_dispatch:
 permissions:
   contents: read
@@ -13,7 +13,7 @@ jobs:
     permissions:
       contents: write
     steps:
-      - name: Build, verify and publish v0.101
+      - name: Build, verify and publish the revised v0.101 package
         shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
@@ -30,22 +30,27 @@ jobs:
           python build.py
           python 制作记录/verify_original_curves.py
           echo "ce0f127c1ed5353b37618c3eee2302cfecb18930812736a3da91822ebf9d5466  $font" | sha256sum --check
-          git add -- "$font"
-          if ! git diff --cached --quiet; then
-            gh auth setup-git --hostname github.com
-            git -c user.name='github-actions[bot]' -c user.email='41898282+github-actions[bot]@users.noreply.github.com' commit -m 'Add verified 钱荷雀仿 v0.101 TrueType font'
-            git push origin HEAD:refs/heads/main
-          fi
-          release_commit="$(git rev-parse HEAD)"
+          git diff --exit-code -- "$font"
           dest="$RUNNER_TEMP/font-release"
-          mkdir -p "$dest"
+          old="$RUNNER_TEMP/previous-release"
+          tag=v0.101-r2
+          mkdir -p "$dest" "$old"
           cp "$font" LICENSE "$dest/"
-          git archive --format=zip --output="$dest/QianHeQueFang-v0.101.zip" "$release_commit"
-          (cd "$dest" && sha256sum QianHeQueFang-Regular.ttf QianHeQueFang-v0.101.zip LICENSE > SHA256SUMS.txt)
-          if gh release view v0.101 --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
-            echo "v0.101 already exists; leaving it unchanged."
-            exit 0
+          zipname="QianHeQueFang-$tag.zip"
+          git archive --format=zip --output="$dest/$zipname" "$GITHUB_SHA"
+          python - "$dest/$zipname" <<'PYZIP'
+          import sys, zipfile
+          with zipfile.ZipFile(sys.argv[1]) as z:
+              assert z.testzip() is None
+              assert not any(p.startswith("AI/") or p.endswith(".npz") or "zi2zi" in p.lower() for p in z.namelist())
+          PYZIP
+          (cd "$dest" && sha256sum QianHeQueFang-Regular.ttf "$zipname" LICENSE > SHA256SUMS.txt)
+          if ! gh release view "$tag" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            gh release create "$tag" --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --latest \
+              --title '钱荷雀仿 v0.101 · 发布包修订 2' --notes-file "releases/$tag.md" \
+              "$dest/QianHeQueFang-Regular.ttf" "$dest/$zipname" "$dest/LICENSE" "$dest/SHA256SUMS.txt"
           fi
-          gh release create v0.101 --repo "$GITHUB_REPOSITORY" --target "$release_commit" \
-            --title '钱荷雀仿 v0.101' --notes-file releases/v0.101.md \
-            "$dest/QianHeQueFang-Regular.ttf" "$dest/QianHeQueFang-v0.101.zip" "$dest/LICENSE" "$dest/SHA256SUMS.txt"
+          cp "$dest/$zipname" "$old/QianHeQueFang-v0.101.zip"
+          sed "s/QianHeQueFang-v0.101-r2.zip/QianHeQueFang-v0.101.zip/" "$dest/SHA256SUMS.txt" > "$old/SHA256SUMS.txt"
+          gh release upload v0.101 --repo "$GITHUB_REPOSITORY" --clobber "$old/QianHeQueFang-v0.101.zip" "$old/SHA256SUMS.txt"
+          gh release edit v0.101 --repo "$GITHUB_REPOSITORY" --notes-file releases/v0.101.md

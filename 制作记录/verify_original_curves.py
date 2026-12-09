@@ -1,8 +1,6 @@
 """Verify the shipped TTF against original TTF curves, integer transforms and names.
 Run from any directory with Python 3, numpy and fontTools installed.
-Use --font to check a different v0.102 or v0.103 file.
 """
-import argparse
 from pathlib import Path
 from fontTools.ttLib import TTFont
 from fontTools.ttLib.tables._g_l_y_f import Glyph,GlyphCoordinates
@@ -12,19 +10,7 @@ from functools import lru_cache
 import tempfile,shutil,subprocess,sys,json
 import numpy as np
 here=Path(__file__).resolve().parent
-parser=argparse.ArgumentParser(description=__doc__)
-parser.add_argument('--font',type=Path,default=here.parent/'fonts'/'QianHeQueFang-Regular.ttf')
-out=parser.parse_args().font.resolve()
-with TTFont(out,lazy=True) as selected:
- version=selected['name'].getDebugName(5)
-if version=='Version 0.103':
- sys.path.insert(0,str(here.parent))
- from tools.verify_level1 import verify_level1
- verify_level1(out,Path(__file__).resolve())
- raise SystemExit(0)
-if version!='Version 0.102':
- parser.error(f'Unsupported font version: {version!r}')
-base=here.parent/'upstream'/'ZhuqueFangsong-Regular.ttf';A=TTFont(base);B=TTFont(out);a=A['glyf'];b=B['glyf'];ac=A.getBestCmap();bc=B.getBestCmap()
+base=here.parent/'upstream'/'ZhuqueFangsong-Regular.ttf';out=here.parent/'fonts'/'QianHeQueFang-Regular.ttf';A=TTFont(base);B=TTFont(out);a=A['glyf'];b=B['glyf'];ac=A.getBestCmap();bc=B.getBestCmap()
 assert B.getGlyphOrder()[:len(A.getGlyphOrder())]==A.getGlyphOrder()
 for n in A.getGlyphOrder():assert a[n].compile(a)==b[n].compile(b) and A['hmtx'][n]==B['hmtx'][n]
 assert all(ac[k]==bc[k] for k in ac)

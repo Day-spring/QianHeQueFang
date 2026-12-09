@@ -1,7 +1,4 @@
-所有原 glyph 均比对轮廓、顺序和字宽。全部新增轮廓按记录从原版重算，并与发布 TTF 比较。
-18 px 和 26 px：全部 12,626 个新增字均成功栅格化并有可见笔迹。
-64 字 NPZ：已检查标签顺序、维度、类型和非空内容。
-这些测试不等同于人逐字校对。
- verified 12889 ['uni686A', 'uni68EF', 'uni686D', 'uni6EC8', 'uni6DE3', 'uni73A7', 'u20BB7']
-OK: original glyph order, metrics and outlines preserved; all 12626 new glyph outlines reconstructed from original font.
-
+v0.102
+与 v0.101 逐项比较，原有 26,431 个 glyph 的顺序、轮廓和字宽均保持不变，原有 cmap 映射保持不变。
+新增 180 个汉字，全部追溯至 v0.101 配方；字形仍使用朱雀原曲线。
+全部收录字在 18、22、26 px 均成功渲染。试拼部件另在这三种字号及 128 px 检查部件相碰。尚未做电子墨水屏实机测试。

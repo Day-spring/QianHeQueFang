@@ -1,4 +1,4 @@
-"""Build Qian He Que Fang v0.101 from the upstream Zhuque TTF and recorded curves."""
+"""Build Qian He Que Fang v0.102 from the upstream Zhuque TTF and recorded curves."""
 from pathlib import Path
 from array import array
 from functools import lru_cache
@@ -14,7 +14,7 @@ UPSTREAM = ROOT / "upstream" / "ZhuqueFangsong-Regular.ttf"
 TARGET = ROOT / "fonts" / "QianHeQueFang-Regular.ttf"
 SOURCE_SHA256 = "558c62730844fe54ba220146ed62f859d4e2880188d92d985f8921c6e3743bc4"
 
-def build():
+def build_v101(target):
     if hashlib.sha256(UPSTREAM.read_bytes()).hexdigest() != SOURCE_SHA256:
         raise ValueError("Expected unmodified Zhuque Fangsong v0.212")
     recipes = json.loads((RECORDS / "recipes.json").read_text(encoding="utf-8"))
@@ -72,9 +72,14 @@ def build():
             font["head"].fontRevision = .101
             font["head"].modified = base["head"].modified
             font["OS/2"].fsType = 0
-            TARGET.parent.mkdir(exist_ok=True)
-            font.save(TARGET)
-    print(TARGET, hashlib.sha256(TARGET.read_bytes()).hexdigest(), sep="\n")
+            target.parent.mkdir(exist_ok=True)
+            font.save(target)
+
 
 if __name__ == "__main__":
-    build()
+    from tools.round2 import extend
+    with tempfile.TemporaryDirectory() as temp:
+        old = Path(temp) / "v0.101.ttf"
+        build_v101(old)
+        extend(old, TARGET, json.loads((RECORDS / "round2.json").read_text(encoding="utf-8")))
+    print(TARGET, hashlib.sha256(TARGET.read_bytes()).hexdigest(), sep="\n")

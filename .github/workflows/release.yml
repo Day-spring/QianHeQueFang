@@ -2,7 +2,7 @@ name: Publish font release
 on:
   push:
     branches: [main]
-    paths: ['releases/v0.101-r2.md']
+    paths: ['releases/v0.102.md']
   workflow_dispatch:
 permissions:
   contents: read
@@ -13,7 +13,7 @@ jobs:
     permissions:
       contents: write
     steps:
-      - name: Build, verify and publish the revised v0.101 package
+      - name: Build, verify and publish v0.102
         shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
@@ -29,15 +29,20 @@ jobs:
           python -m pip install --disable-pip-version-check -r requirements.txt
           python build.py
           python 制作记录/verify_original_curves.py
-          echo "ce0f127c1ed5353b37618c3eee2302cfecb18930812736a3da91822ebf9d5466  $font" | sha256sum --check
-          git diff --exit-code -- "$font"
+          echo "df0885028e6b7ec5d4e56d901ae9ca6d918c644b6bf64e31d89fdd27b14130cc  $font" | sha256sum --check
+          git add -- "$font"
+          if ! git diff --cached --quiet; then
+            gh auth setup-git --hostname github.com
+            git -c user.name='github-actions[bot]' -c user.email='41898282+github-actions[bot]@users.noreply.github.com' commit -m 'Ship rebuilt 钱荷雀仿 v0.102 TrueType font'
+            git push origin HEAD:refs/heads/main
+          fi
+          release_commit="$(git rev-parse HEAD)"
           dest="$RUNNER_TEMP/font-release"
-          old="$RUNNER_TEMP/previous-release"
-          tag=v0.101-r2
-          mkdir -p "$dest" "$old"
+          tag=v0.102
+          mkdir -p "$dest"
           cp "$font" LICENSE "$dest/"
           zipname="QianHeQueFang-$tag.zip"
-          git archive --format=zip --output="$dest/$zipname" "$GITHUB_SHA"
+          git archive --format=zip --output="$dest/$zipname" "$release_commit"
           python - "$dest/$zipname" <<'PYZIP'
           import sys, zipfile
           with zipfile.ZipFile(sys.argv[1]) as z:
@@ -46,11 +51,7 @@ jobs:
           PYZIP
           (cd "$dest" && sha256sum QianHeQueFang-Regular.ttf "$zipname" LICENSE > SHA256SUMS.txt)
           if ! gh release view "$tag" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
-            gh release create "$tag" --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --latest \
-              --title '钱荷雀仿 v0.101 · 发布包修订 2' --notes-file "releases/$tag.md" \
+            gh release create "$tag" --repo "$GITHUB_REPOSITORY" --target "$release_commit" --latest \
+              --title '钱荷雀仿 v0.102' --notes-file "releases/$tag.md" \
               "$dest/QianHeQueFang-Regular.ttf" "$dest/$zipname" "$dest/LICENSE" "$dest/SHA256SUMS.txt"
           fi
-          cp "$dest/$zipname" "$old/QianHeQueFang-v0.101.zip"
-          sed "s/QianHeQueFang-v0.101-r2.zip/QianHeQueFang-v0.101.zip/" "$dest/SHA256SUMS.txt" > "$old/SHA256SUMS.txt"
-          gh release upload v0.101 --repo "$GITHUB_REPOSITORY" --clobber "$old/QianHeQueFang-v0.101.zip" "$old/SHA256SUMS.txt"
-          gh release edit v0.101 --repo "$GITHUB_REPOSITORY" --notes-file releases/v0.101.md

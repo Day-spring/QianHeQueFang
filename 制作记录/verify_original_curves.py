@@ -26,7 +26,7 @@ with tempfile.TemporaryDirectory() as t:
 def rings(u):
  pts,ends,flags=a[ac[u]].getCoordinates(a);starts=[0]+[i+1 for i in ends[:-1]]
  return [(np.asarray(pts[i:j+1],dtype=int),flags[i:j+1]) for i,j in zip(starts,ends)]
-rr=json.loads((here/'recipes.json').read_text(encoding='utf-8'));assert set(bc)-set(pc)==set(map(int,rr))
+rr=json.loads((here/'recipes.json').read_text(encoding='utf-8'));st2=json.loads((here/'round2.json').read_text());assert set(bc)-set(pc)==set(map(int,rr)) | set(map(int,st2));assert not (set(rr) & set(st2))
 for key,(name,spec,pas) in rr.items():
  g=Glyph();g.coordinates=GlyphCoordinates();g.flags=array('B');g.endPtsOfContours=[]
  for src,idx,sx,sy,dx,dy,*tail in spec[3]:
@@ -35,4 +35,20 @@ for key,(name,spec,pas) in rr.items():
    g.coordinates.extend(map(tuple,q.tolist()));g.flags.extend(fl);g.endPtsOfContours.append(len(g.coordinates)-1)
  g.numberOfContours=len(g.endPtsOfContours);g.program=Program();g.program.fromBytecode([]);g.recalcBounds(b)
  assert bc[int(key)]==name and g.compile(b)==b[name].compile(b) and B['hmtx'][name]==(1000,g.xMin),(key,name)
-print(f'OK: original glyph order, metrics and outlines preserved; all {len(set(bc)-set(ac))} new glyph outlines reconstructed from original font.')
+# Each second-round donor was already checked against original outlines above.
+known=set(ac)|set(pc)|set(map(int,rr))
+for key,spec in st2.items():
+ name=bc[int(key)]; g=Glyph();g.coordinates=GlyphCoordinates();g.flags=array('B');g.endPtsOfContours=[]
+ for donor,indices,sx,sy,dx,dy in spec:
+  assert donor in known
+  old=b[bc[donor]]
+  pts,ends,flags=old.getCoordinates(b)
+  for idx in indices:
+   i=ends[idx-1]+1 if idx else 0;j=ends[idx]+1
+   q=np.rint(np.asarray(pts[i:j])*[sx,sy]+[dx,dy]).astype(int)
+   g.coordinates.extend(map(tuple,q.tolist()));g.flags.extend(flags[i:j]);g.endPtsOfContours.append(len(g.coordinates)-1)
+ g.numberOfContours=len(g.endPtsOfContours);g.program=Program();g.program.fromBytecode([]);g.recalcBounds(b)
+ assert g.compile(b)==b[name].compile(b) and B['hmtx'][name]==(1000,g.xMin), key
+assert B.getGlyphOrder()[-len(st2):]==[bc[u] for u in sorted(map(int,st2))]
+assert B['name'].getDebugName(5)=='Version 0.102'
+print(f'OK: original outlines verified; {len(rr)+len(set(pc)-set(ac))} first-round additions and {len(st2)} second-round additions reconstructed.')

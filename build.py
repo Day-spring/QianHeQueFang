@@ -1,4 +1,4 @@
-"""Build Qian He Que Fang v0.102 from the upstream Zhuque TTF and recorded curves."""
+"""Build Qian He Que Fang v0.103 from the upstream Zhuque TTF and recorded curves."""
 from pathlib import Path
 from array import array
 from functools import lru_cache
@@ -13,6 +13,10 @@ RECORDS = ROOT / "制作记录"
 UPSTREAM = ROOT / "upstream" / "ZhuqueFangsong-Regular.ttf"
 TARGET = ROOT / "fonts" / "QianHeQueFang-Regular.ttf"
 SOURCE_SHA256 = "558c62730844fe54ba220146ed62f859d4e2880188d92d985f8921c6e3743bc4"
+LEVEL1_PATH = RECORDS / "level1-v0.103.json"
+LEVEL1_SHA256 = "6aac483d03822e1c337bd5c2558717f936781d1942640b887d13e2f907cb7962"
+ADJUSTMENTS_PATH = RECORDS / "level1-v0.103-adjustments.json"
+ADJUSTMENTS_SHA256 = "2b91c4e4fa3194639f88d5daa664a447ca2a88f73a37ed6e31d4e92af6616911"
 
 def build_v101(target):
     if hashlib.sha256(UPSTREAM.read_bytes()).hexdigest() != SOURCE_SHA256:
@@ -76,10 +80,58 @@ def build_v101(target):
             font.save(target)
 
 
-if __name__ == "__main__":
-    from tools.round2 import extend
+def build_v102(target):
+    from tools.round2 import V102_SHA256, extend
+
     with tempfile.TemporaryDirectory() as temp:
         old = Path(temp) / "v0.101.ttf"
         build_v101(old)
-        extend(old, TARGET, json.loads((RECORDS / "round2.json").read_text(encoding="utf-8")))
+        extend(old, target, json.loads((RECORDS / "round2.json").read_text(encoding="utf-8")))
+    if hashlib.sha256(Path(target).read_bytes()).hexdigest() != V102_SHA256:
+        raise ValueError("Rebuilt v0.102 differs from the verified release font")
+
+
+def load_level1_recipes():
+    data = LEVEL1_PATH.read_bytes()
+    if hashlib.sha256(data).hexdigest() != LEVEL1_SHA256:
+        raise ValueError("Unexpected v0.103 level 1 recipe file")
+    recipes = json.loads(data)
+    if len(recipes) != 6910:
+        raise ValueError("Expected 6,910 v0.103 level 1 recipes")
+    return recipes
+
+
+def load_level1_adjustments(recipes):
+    data = ADJUSTMENTS_PATH.read_bytes()
+    if hashlib.sha256(data).hexdigest() != ADJUSTMENTS_SHA256:
+        raise ValueError("Unexpected v0.103 point adjustment file")
+    adjustments = json.loads(data)
+    if not adjustments.keys() <= recipes.keys():
+        raise ValueError("Point adjustments must target newly added characters")
+    return adjustments
+
+
+def build_v103(target):
+    from tools.round2 import extend_level1
+
+    target = Path(target)
+    target.parent.mkdir(parents=True, exist_ok=True)
+    recipes = load_level1_recipes()
+    adjustments = load_level1_adjustments(recipes)
+    with tempfile.TemporaryDirectory() as temp:
+        base = Path(temp) / "v0.102.ttf"
+        build_v102(base)
+        with tempfile.NamedTemporaryFile(dir=target.parent, suffix=".ttf", delete=False) as file:
+            output = Path(file.name)
+        try:
+            size = extend_level1(base, output, recipes, adjustments)
+            output.replace(target)
+        finally:
+            output.unlink(missing_ok=True)
+    return size
+
+
+if __name__ == "__main__":
+    bmp_size = build_v103(TARGET)
+    print(f"Unicode format 4 subtable: {bmp_size:,} bytes")
     print(TARGET, hashlib.sha256(TARGET.read_bytes()).hexdigest(), sep="\n")

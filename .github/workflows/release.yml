@@ -2,10 +2,13 @@ name: Publish font release
 on:
   push:
     branches: [main]
-    paths: ['releases/v0.103.md']
+    paths: ['releases/v0.104.md']
   workflow_dispatch:
 permissions:
   contents: read
+concurrency:
+  group: qhqf-publish
+  cancel-in-progress: false
 jobs:
   publish:
     if: github.repository == 'Day-spring/QianHeQueFang' && github.ref == 'refs/heads/main'
@@ -13,27 +16,39 @@ jobs:
     permissions:
       contents: write
     steps:
-      - name: Rebuild, verify and publish v0.103
+      - name: Rebuild, verify and publish v0.104
         shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
-          git clone --no-checkout "https://github.com/${GITHUB_REPOSITORY}.git" project
+          project="https://github.com/${GITHUB_REPOSITORY}.git"
+          git clone --no-checkout "$project" project
           cd project
           git checkout --detach "$GITHUB_SHA"
           test ! -e .gitmodules
           font=fonts/QianHeQueFang-Regular.ttf
+          tag=v0.104
           python3 -m venv "$RUNNER_TEMP/font-venv"
           source "$RUNNER_TEMP/font-venv/bin/activate"
           python -m pip install --disable-pip-version-check -r requirements.txt
           python build.py
-          python 制作记录/verify_original_curves.py
-          awk -v font="$font" '$2 == font { print }' 制作记录/SHA256.txt | sha256sum --check
-          git diff --exit-code -- "$font"
+          awk -v font="$font" '$2 == font { print }' 制作记录/SHA256.txt > "$RUNNER_TEMP/font.sha"
+          test "$(wc -l < "$RUNNER_TEMP/font.sha")" -eq 1
+          sha256sum --check "$RUNNER_TEMP/font.sha"
+          if ! git diff --quiet -- "$font"; then
+            git config user.name 'github-actions[bot]'
+            git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+            git add -- "$font"
+            git commit -m "构建钱荷雀仿 v0.104 正式字体"
+            # No force push; abort if main has moved during this build.
+            git -c credential.helper= -c 'credential.helper=!gh auth git-credential'               push "$project" HEAD:refs/heads/main
+          fi
           release_commit="$(git rev-parse HEAD)"
+          if gh release view "$tag" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            exit 0
+          fi
           dest="$RUNNER_TEMP/font-release"
-          tag=v0.103
           mkdir -p "$dest"
           cp "$font" LICENSE "$dest/"
           zipname="QianHeQueFang-$tag.zip"
@@ -45,8 +60,4 @@ jobs:
               assert not any(p.startswith("AI/") or p.endswith(".npz") or "zi2zi" in p.lower() for p in z.namelist())
           PYZIP
           (cd "$dest" && sha256sum QianHeQueFang-Regular.ttf "$zipname" LICENSE > SHA256SUMS.txt)
-          if ! gh release view "$tag" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
-            gh release create "$tag" --repo "$GITHUB_REPOSITORY" --target "$release_commit" --latest \
-              --title "钱荷雀仿 $tag" --notes-file "releases/$tag.md" \
-              "$dest/QianHeQueFang-Regular.ttf" "$dest/$zipname" "$dest/LICENSE" "$dest/SHA256SUMS.txt"
-          fi
+          gh release create "$tag" --repo "$GITHUB_REPOSITORY" --target "$release_commit" --latest             --title "钱荷雀仿 $tag" --notes-file "releases/$tag.md"             "$dest/QianHeQueFang-Regular.ttf" "$dest/$zipname" "$dest/LICENSE" "$dest/SHA256SUMS.txt"

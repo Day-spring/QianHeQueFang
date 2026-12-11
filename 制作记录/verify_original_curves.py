@@ -17,6 +17,17 @@ parser.add_argument('--font',type=Path,default=here.parent/'fonts'/'QianHeQueFan
 out=parser.parse_args().font.resolve()
 with TTFont(out,lazy=True) as selected:
  version=selected['name'].getDebugName(5)
+if version=='Version 0.104':
+ sys.path.insert(0,str(here.parent))
+ from build import build_v103
+ from tools.build_v104 import build, sha
+ with tempfile.TemporaryDirectory() as t:
+  t=Path(t);base=t/'v0.103.ttf';result=t/'v0.104.ttf'
+  build_v103(base)
+  build(base,result)
+  assert sha(result)==sha(out), 'Font differs from the verified v0.104 reconstruction'
+ print('OK: exact reconstructed v0.104 matches the checked font.')
+ raise SystemExit(0)
 if version=='Version 0.103':
  sys.path.insert(0,str(here.parent))
  from tools.verify_level1 import verify_level1

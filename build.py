@@ -1,4 +1,4 @@
-"""Build Qian He Que Fang v0.103 from the upstream Zhuque TTF and recorded curves."""
+"""Build Qian He Que Fang from the upstream Zhuque TTF and recorded curves."""
 from pathlib import Path
 from array import array
 from functools import lru_cache
@@ -132,6 +132,9 @@ def build_v103(target):
 
 
 if __name__ == "__main__":
-    bmp_size = build_v103(TARGET)
-    print(f"Unicode format 4 subtable: {bmp_size:,} bytes")
+    from tools.build_v104 import build
+    with tempfile.TemporaryDirectory() as temp:
+        base = Path(temp) / "v0.103.ttf"
+        build_v103(base)
+        build(base, TARGET)
     print(TARGET, hashlib.sha256(TARGET.read_bytes()).hexdigest(), sep="\n")
